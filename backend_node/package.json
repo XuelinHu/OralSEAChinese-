@@ -5,13 +5,16 @@
   "private": true,
   "scripts": {
     "db:init": "node scripts/init-db.js",
+    "db:seed-auth": "node scripts/seed-auth.js",
     "start": "node src/server.js",
     "smoke": "node scripts/smoke-test.js"
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
     "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.3",
     "multer": "^2.0.2",
     "pg": "^8.16.3"
   }

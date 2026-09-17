@@ -13,17 +13,17 @@ const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, "..", "..");
 const databaseDir = path.join(rootDir, "ai_fastapi_postgresql", "database");
 
-const scripts = [
-  "001_create_tables.sql",
-  "002_create_indexes.sql",
-  "005_seed_data.sql",
-];
+async function collectScripts() {
+  const entries = await fs.readdir(databaseDir);
+  return entries.filter((name) => /^\d+.*\.sql$/.test(name)).sort();
+}
 
 async function main() {
   if (!process.env.DATABASE_URL) {
     throw new Error("DATABASE_URL is required. Copy .env.example to .env and set your PostgreSQL connection string.");
   }
 
+  const scripts = await collectScripts();
   const client = new Client({ connectionString: process.env.DATABASE_URL });
   await client.connect();
   try {

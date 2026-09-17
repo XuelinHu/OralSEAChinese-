@@ -403,3 +403,561 @@ audio {
     grid-template-columns: 1fr;
   }
 }
+
+/* ================================================================
+   以下为二期新增：登录页、侧边栏导航/用户区、标准音频面板、
+   音节时间轴、用户管理、陪练会话、模型页。
+   ================================================================ */
+
+.sidebar nav a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  color: #c8d2de;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.sidebar nav a:hover {
+  background: #202b38;
+  color: #fff;
+}
+
+.sidebar nav a.nav-active {
+  background: #2b3a4b;
+  color: #fff;
+}
+
+.sidebar-user {
+  margin-top: auto;
+  padding-top: 18px;
+  border-top: 1px solid #26313d;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sidebar-user strong {
+  color: #fff;
+  font-size: 14px;
+}
+
+.sidebar-user span {
+  color: #8c99a8;
+  font-size: 12px;
+}
+
+.sidebar-user button {
+  margin-top: 10px;
+  background: transparent;
+  border-color: #35424f;
+  color: #c8d2de;
+}
+
+.boot {
+  padding: 60px;
+  color: #7b8794;
+}
+
+/* ---------------------------------------------------------- 登录页 */
+
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f3f6f8;
+  padding: 20px;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 380px;
+  background: #fff;
+  border: 1px solid #e4e9ef;
+  border-radius: 16px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 8px 30px rgb(24 33 47 / 8%);
+}
+
+.login-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: #1d6ef2;
+}
+
+.login-head h1 {
+  font-size: 17px;
+  margin: 0;
+  color: #18212f;
+}
+
+.login-head p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: #7b8794;
+}
+
+.login-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+  color: #5b6878;
+}
+
+.login-card input {
+  min-height: 40px;
+  border: 1px solid #d8dee7;
+  border-radius: 8px;
+  padding: 0 11px;
+}
+
+.login-card button {
+  min-height: 42px;
+}
+
+.login-error {
+  color: #e5484d;
+  background: #fdecec;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  margin: 0;
+}
+
+/* ---------------------------------------------------- 通用小组件 */
+
+.toolbar-status {
+  margin-left: auto;
+  color: #7b8794;
+}
+
+.muted-cell {
+  color: #93a0ae;
+  font-size: 13px;
+}
+
+.row-active {
+  background: #f2f7ff;
+}
+
+.row-actions button {
+  min-height: 30px;
+  padding: 0 9px;
+}
+
+.self-tag {
+  margin-left: 6px;
+  font-size: 11px;
+  color: #1d6ef2;
+  background: #eaf1fe;
+  border-radius: 20px;
+  padding: 1px 7px;
+}
+
+.pill-active,
+.pill-inactive {
+  font-size: 12px;
+  border-radius: 20px;
+  padding: 2px 9px;
+}
+
+.pill-active {
+  background: #e7f7ec;
+  color: #16a34a;
+}
+
+.pill-inactive {
+  background: #f0f2f5;
+  color: #7b8794;
+}
+
+.ok-text {
+  color: #16a34a;
+}
+
+.bad-text {
+  color: #e5484d;
+}
+
+.wrap-cell {
+  max-width: 420px;
+  white-space: normal;
+  font-size: 12.5px;
+  color: #5b6878;
+}
+
+.mini-audio {
+  height: 30px;
+  max-width: 190px;
+}
+
+/* -------------------------------------------------- 标准音频面板 */
+
+.audio-generate {
+  display: grid;
+  grid-template-columns: 2fr 1fr auto auto;
+  gap: 10px;
+  align-items: end;
+  margin-bottom: 12px;
+}
+
+.audio-generate label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  color: #5b6878;
+}
+
+.audio-generate input,
+.audio-generate select {
+  min-height: 38px;
+  border: 1px solid #d8dee7;
+  border-radius: 8px;
+  padding: 0 10px;
+}
+
+.audio-history {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.audio-row {
+  display: grid;
+  grid-template-columns: 170px 150px 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid #edf1f5;
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: #5b6878;
+}
+
+.audio-row audio {
+  width: 100%;
+  height: 34px;
+}
+
+/* ---------------------------------------------------- 音节时间轴 */
+
+.timeline-wrap {
+  margin: 16px 0;
+}
+
+.timeline-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.timeline-head span {
+  font-size: 12.5px;
+  color: #7b8794;
+}
+
+.timeline {
+  position: relative;
+  height: 44px;
+  background: #eef1f5;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.timeline-block {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  min-height: auto;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.timeline-block.good {
+  background: #16a34a;
+}
+
+.timeline-block.warn {
+  background: #e0a800;
+}
+
+.timeline-block.bad {
+  background: #e5484d;
+}
+
+.timeline-block:hover {
+  filter: brightness(1.08);
+}
+
+.timeline-block.active {
+  outline: 2px solid #18212f;
+  outline-offset: -2px;
+}
+
+.timeline-flag {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.timeline-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #18212f;
+  pointer-events: none;
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #7b8794;
+  margin: 8px 0;
+}
+
+.legend i {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.legend i.good {
+  background: #16a34a;
+}
+
+.legend i.warn {
+  background: #e0a800;
+}
+
+.legend i.bad {
+  background: #e5484d;
+}
+
+.legend-hint {
+  margin-left: auto;
+}
+
+.syllable-table {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.syllable-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 78px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid #e4e9ef;
+  background: #fff;
+}
+
+.syllable-cell strong {
+  font-size: 16px;
+}
+
+.syllable-cell span {
+  font-size: 11px;
+  color: #1d6ef2;
+}
+
+.syllable-cell small {
+  font-size: 11px;
+  color: #7b8794;
+}
+
+.syllable-cell b {
+  font-size: 12px;
+}
+
+.feedback-list {
+  margin: 0 0 14px;
+  padding-left: 18px;
+  font-size: 13px;
+  color: #5b6878;
+}
+
+/* -------------------------------------------------- 陪练会话回放 */
+
+.chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 480px;
+  overflow-y: auto;
+}
+
+.chat-line {
+  display: grid;
+  grid-template-columns: 68px 1fr auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  background: #f7f9fb;
+}
+
+.chat-teacher {
+  background: #eef4ff;
+}
+
+.chat-system {
+  background: #fdf6e3;
+}
+
+.chat-who {
+  color: #1d6ef2;
+  font-weight: 600;
+}
+
+.chat-text {
+  color: #18212f;
+  white-space: pre-wrap;
+}
+
+.chat-score {
+  color: #8a6d00;
+}
+
+.chat-time {
+  color: #93a0ae;
+  font-size: 11.5px;
+}
+
+/* -------------------------------------------------------- 模型页 */
+
+.runtime-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.runtime-card {
+  background: #fff;
+  border: 1px solid #e4e9ef;
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.kv {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.kv > div {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.kv dt {
+  color: #7b8794;
+}
+
+.kv dd {
+  margin: 0;
+  color: #18212f;
+}
+
+.task-result {
+  margin: 12px 0 0;
+  padding: 10px;
+  background: #f7f9fb;
+  border-radius: 8px;
+  font-size: 12px;
+  overflow-x: auto;
+}
+
+@media (max-width: 900px) {
+  .runtime-grid,
+  .audio-generate,
+  .audio-row,
+  .chat-line {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 复用的小样式：状态行、加载转圈、音频行的两列、选中的评分项。 */
+.status-line {
+  margin: 0 0 14px;
+  padding: 9px 12px;
+  background: #f4f7fa;
+  border-left: 3px solid #1d6ef2;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #445061;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.audio-time {
+  color: #445061;
+}
+
+.audio-meta {
+  color: #7b8794;
+}
+
+.score-item.score-active {
+  outline: 2px solid #1d6ef2;
+  outline-offset: -2px;
+}
+
+/* 课时列表：标题按钮 + 删除按钮成对出现。 */
+.lesson-chip {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.lesson-chip .danger {
+  width: 30px;
+  min-height: 30px;
+}
+
+button.danger.wide {
+  width: 100%;
+  justify-content: center;
+  gap: 6px;
+}

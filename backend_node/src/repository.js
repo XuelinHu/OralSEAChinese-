@@ -47,10 +47,23 @@ const lessons = [
 const annotations = [];
 
 const pool = config.databaseUrl ? new Pool({ connectionString: config.databaseUrl }) : null;
-const demoUserId = "00000000-0000-0000-0000-000000000001";
 
 function hasDatabase() {
   return Boolean(pool);
+}
+
+function mapUser(row) {
+  return {
+    id: row.id,
+    username: row.username,
+    passwordHash: row.password_hash,
+    displayName: row.display_name,
+    role: row.role,
+    nativeLanguage: row.native_language,
+    country: row.country,
+    isActive: row.is_active !== false,
+    createdAt: row.created_at,
+  };
 }
 
 function mapCourse(row) {
@@ -83,8 +96,33 @@ function mapCorpusItem(row) {
     translationEn: row.translation_en || "",
     difficulty: row.difficulty,
     tags: row.tags || [],
+    standardAudio: row.standard_storage_path
+      ? {
+          storagePath: row.standard_storage_path,
+          mimeType: row.standard_mime_type || "audio/wav",
+          durationMs: row.standard_duration_ms,
+        }
+      : null,
   };
 }
+
+// 语料查询统一带出最近一条标准音频（audio_type='standard'），供学习者端试听。
+const CORPUS_STANDARD_AUDIO_JOIN = `
+  LEFT JOIN LATERAL (
+    SELECT aa.storage_path, aa.mime_type, aa.duration_ms
+    FROM audio_asset aa
+    WHERE aa.corpus_item_id = ci.id AND aa.audio_type = 'standard'
+    ORDER BY aa.created_at DESC
+    LIMIT 1
+  ) std ON TRUE
+`;
+
+const CORPUS_COLUMNS = `
+  ci.id, ci.lesson_id, ci.item_type, ci.hanzi, ci.pinyin, ci.translation_en, ci.difficulty, ci.tags,
+  std.storage_path AS standard_storage_path,
+  std.mime_type AS standard_mime_type,
+  std.duration_ms AS standard_duration_ms
+`;
 
 function normalizeTags(tags) {
   if (Array.isArray(tags)) {
@@ -211,6 +249,35 @@ export async function updateCourse(id, payload) {
   return result.rows[0] ? mapCourse(result.rows[0]) : null;
 }
 
+// 删课程会级联删掉它的课时（lesson.course_id 是 ON DELETE CASCADE），
+// 课时下的语料只是解除归属（corpus_item.lesson_id 是 ON DELETE SET NULL），不会被删。
+export async function deleteCourse(id) {
+  if (hasDatabase()) {
+    const result = await pool.query("DELETE FROM course WHERE id = $1 RETURNING id", [id]);
+    return result.rowCount > 0;
+  }
+
+  const index = courses.findIndex((course) => course.id === id);
+  if (index < 0) return false;
+  courses.splice(index, 1);
+  for (let i = lessons.length - 1; i >= 0; i -= 1) {
+    if (lessons[i].courseId === id) lessons.splice(i, 1);
+  }
+  return true;
+}
+
+export async function deleteLesson(id) {
+  if (hasDatabase()) {
+    const result = await pool.query("DELETE FROM lesson WHERE id = $1 RETURNING id", [id]);
+    return result.rowCount > 0;
+  }
+
+  const index = lessons.findIndex((lesson) => lesson.id === id);
+  if (index < 0) return false;
+  lessons.splice(index, 1);
+  return true;
+}
+
 export async function listLessons(courseId) {
   if (hasDatabase()) {
     const result = await pool.query(
@@ -291,20 +358,21 @@ export async function listCorpusItems(filters = {}) {
 
     if (filters.type) {
       values.push(filters.type);
-      conditions.push(`item_type = $${values.length}`);
+      conditions.push(`ci.item_type = $${values.length}`);
     }
     if (filters.lessonId) {
       values.push(filters.lessonId);
-      conditions.push(`lesson_id = $${values.length}`);
+      conditions.push(`ci.lesson_id = $${values.length}`);
     }
 
     const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
     const result = await pool.query(
       `
-        SELECT id, lesson_id, item_type, hanzi, pinyin, translation_en, difficulty, tags
-        FROM corpus_item
+        SELECT ${CORPUS_COLUMNS}
+        FROM corpus_item ci
+        ${CORPUS_STANDARD_AUDIO_JOIN}
         ${where}
-        ORDER BY difficulty ASC, created_at ASC
+        ORDER BY ci.difficulty ASC, ci.created_at ASC
       `,
       values,
     );
@@ -326,9 +394,10 @@ export async function getCorpusItem(id) {
   if (hasDatabase()) {
     const result = await pool.query(
       `
-        SELECT id, lesson_id, item_type, hanzi, pinyin, translation_en, difficulty, tags
-        FROM corpus_item
-        WHERE id = $1
+        SELECT ${CORPUS_COLUMNS}
+        FROM corpus_item ci
+        ${CORPUS_STANDARD_AUDIO_JOIN}
+        WHERE ci.id = $1
       `,
       [id],
     );
@@ -496,8 +565,8 @@ export async function listPracticeScores(limit = 50) {
   }));
 }
 
-export async function listPracticeHistory(limit = 50) {
-  if (!hasDatabase()) {
+export async function listPracticeHistory(userId, limit = 50) {
+  if (!hasDatabase() || !userId) {
     return [];
   }
 
@@ -524,7 +593,7 @@ export async function listPracticeHistory(limit = 50) {
       ORDER BY pr.created_at DESC
       LIMIT $2
     `,
-    [demoUserId, limit],
+    [userId, limit],
   );
 
   return result.rows.map((row) => ({
@@ -547,13 +616,26 @@ export async function listPracticeHistory(limit = 50) {
   }));
 }
 
-export async function getPracticeDetail(id) {
-  return getPracticeScore(id);
+// 学习者视角：只能看自己的练习记录。
+export async function getPracticeDetail(id, userId) {
+  return queryPracticeScore(id, userId);
 }
 
+// 管理端视角：可查看任意学习者的练习记录。
 export async function getPracticeScore(id) {
+  return queryPracticeScore(id, null);
+}
+
+async function queryPracticeScore(id, userId) {
   if (!hasDatabase()) {
     return null;
+  }
+
+  const values = [id];
+  let ownerFilter = "";
+  if (userId) {
+    values.push(userId);
+    ownerFilter = `AND pr.user_id = $${values.length}`;
   }
 
   const result = await pool.query(
@@ -573,14 +655,16 @@ export async function getPracticeScore(id) {
         ps.accuracy_score,
         ps.fluency_score,
         ps.tone_score,
-        ps.feedback
+        ps.feedback,
+        ps.syllable_analysis
       FROM practice_record pr
       JOIN corpus_item ci ON ci.id = pr.corpus_item_id
       LEFT JOIN audio_asset aa ON aa.id = pr.learner_audio_id
       JOIN pronunciation_score ps ON ps.practice_record_id = pr.id
       WHERE pr.id = $1
+      ${ownerFilter}
     `,
-    [id],
+    values,
   );
   const row = result.rows[0];
   if (!row) return null;
@@ -615,9 +699,46 @@ export async function getPracticeScore(id) {
       fluencyScore: Number(row.fluency_score),
       toneScore: Number(row.tone_score),
       feedback: row.feedback,
+      syllableAnalysis: mapSyllableAnalysis(row.syllable_analysis),
     },
     annotations: annotationResult.rows.map(mapAnnotation),
   };
+}
+
+// AI 服务返回的评分是 snake_case，且只在落库前是原始形态。
+// 对外一律用这个函数转成 camelCase，避免 POST /practice/evaluate 与
+// GET /practice/:id 返回两种命名风格。
+export function presentScore(score = {}) {
+  return {
+    modelVersion: score.model_version ?? null,
+    overallScore: Number(score.overall_score ?? 0),
+    accuracyScore: Number(score.accuracy_score ?? 0),
+    fluencyScore: Number(score.fluency_score ?? 0),
+    toneScore: Number(score.tone_score ?? 0),
+    feedback: Array.isArray(score.feedback) ? score.feedback : [],
+    syllableAnalysis: mapSyllableAnalysis(score.syllable_analysis),
+  };
+}
+
+// AI 服务返回的音节分析在库里按原样存成 JSONB（snake_case），
+// 这里转成 camelCase，保证整个 API 的字段风格一致，前端不用记两套命名。
+function mapSyllableAnalysis(value) {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.map((item) => ({
+    syllable: item.syllable ?? null,
+    hanzi: item.hanzi ?? null,
+    expectedTone: item.expected_tone ?? null,
+    predictedTone: item.predicted_tone ?? null,
+    startMs: Number(item.start_ms ?? 0),
+    endMs: Number(item.end_ms ?? 0),
+    toneScore: Number(item.tone_score ?? 0),
+    confidence: Number(item.confidence ?? 0),
+    alignmentConfidence: Number(item.alignment_confidence ?? 0),
+    alignmentMethod: item.alignment_method ?? null,
+    message: item.message ?? "",
+  }));
 }
 
 export async function listAnnotations(filters = {}) {
@@ -649,11 +770,11 @@ export async function listAnnotations(filters = {}) {
   return result.rows.map(mapAnnotation);
 }
 
-export async function createAnnotation(payload) {
+export async function createAnnotation(payload, annotatorUserId) {
   const annotation = {
     id: crypto.randomUUID(),
     practiceRecordId: payload.practiceRecordId,
-    annotatorUserId: demoUserId,
+    annotatorUserId: annotatorUserId || null,
     errorType: payload.errorType,
     note: payload.note || "",
     startMs: payload.startMs === undefined || payload.startMs === "" ? null : Number(payload.startMs),
@@ -740,7 +861,7 @@ export async function deleteAnnotation(id) {
   return result.rowCount > 0;
 }
 
-export async function savePracticeEvaluation({ practiceRecordId, corpusItemId, audio, score }) {
+export async function savePracticeEvaluation({ practiceRecordId, corpusItemId, userId, audio, score }) {
   if (!hasDatabase()) {
     return { persisted: false, mode: "json-seed" };
   }
@@ -766,7 +887,7 @@ export async function savePracticeEvaluation({ practiceRecordId, corpusItemId, a
         `,
         [
           corpusItemId,
-          demoUserId,
+          userId || null,
           audio.storagePath,
           audio.mimeType || "audio/wav",
           audio.durationMs || null,
@@ -780,7 +901,7 @@ export async function savePracticeEvaluation({ practiceRecordId, corpusItemId, a
         INSERT INTO practice_record (id, user_id, corpus_item_id, learner_audio_id, status)
         VALUES ($1, $2, $3, $4, 'scored')
       `,
-      [practiceRecordId, demoUserId, corpusItemId, audioAssetId],
+      [practiceRecordId, userId || null, corpusItemId, audioAssetId],
     );
 
     const scoreResult = await client.query(
@@ -792,9 +913,10 @@ export async function savePracticeEvaluation({ practiceRecordId, corpusItemId, a
           accuracy_score,
           fluency_score,
           tone_score,
-          feedback
+          feedback,
+          syllable_analysis
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)
+        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb)
         RETURNING id
       `,
       [
@@ -805,6 +927,7 @@ export async function savePracticeEvaluation({ practiceRecordId, corpusItemId, a
         score.fluency_score,
         score.tone_score,
         JSON.stringify(score.feedback || []),
+        JSON.stringify(score.syllable_analysis || []),
       ],
     );
 
@@ -821,4 +944,321 @@ export async function savePracticeEvaluation({ practiceRecordId, corpusItemId, a
   } finally {
     client.release();
   }
+}
+
+// ---------------------------------------------------------------- 用户账号
+
+export async function findUserByUsername(username) {
+  if (!hasDatabase()) {
+    return null;
+  }
+  const result = await pool.query(
+    `
+      SELECT id, username, password_hash, display_name, role, native_language, country, is_active, created_at
+      FROM app_user
+      WHERE username = $1
+    `,
+    [username],
+  );
+  return result.rows[0] ? mapUser(result.rows[0]) : null;
+}
+
+export async function getUserById(id) {
+  if (!hasDatabase()) {
+    return null;
+  }
+  const result = await pool.query(
+    `
+      SELECT id, username, password_hash, display_name, role, native_language, country, is_active, created_at
+      FROM app_user
+      WHERE id = $1
+    `,
+    [id],
+  );
+  return result.rows[0] ? mapUser(result.rows[0]) : null;
+}
+
+export async function createUser(payload) {
+  const result = await pool.query(
+    `
+      INSERT INTO app_user (username, password_hash, display_name, role, native_language, country)
+      VALUES ($1, $2, $3, $4, $5, $6)
+      RETURNING id, username, password_hash, display_name, role, native_language, country, is_active, created_at
+    `,
+    [
+      payload.username,
+      payload.passwordHash,
+      payload.displayName || payload.username,
+      payload.role || "learner",
+      payload.nativeLanguage || null,
+      payload.country || null,
+    ],
+  );
+  return mapUser(result.rows[0]);
+}
+
+export async function listUsers() {
+  if (!hasDatabase()) {
+    return [];
+  }
+  const result = await pool.query(
+    `
+      SELECT id, username, display_name, role, native_language, country, is_active, created_at
+      FROM app_user
+      ORDER BY created_at ASC
+    `,
+  );
+  return result.rows.map(mapUser);
+}
+
+export async function updateUser(id, payload) {
+  const values = [id];
+  const assignments = [];
+
+  const setIfPresent = (column, value) => {
+    if (value === undefined) return;
+    values.push(value);
+    assignments.push(`${column} = $${values.length}`);
+  };
+
+  setIfPresent("display_name", payload.displayName);
+  setIfPresent("role", payload.role);
+  setIfPresent("native_language", payload.nativeLanguage);
+  setIfPresent("country", payload.country);
+  setIfPresent("is_active", payload.isActive);
+  setIfPresent("password_hash", payload.passwordHash);
+
+  if (!assignments.length) {
+    return getUserById(id);
+  }
+
+  const result = await pool.query(
+    `
+      UPDATE app_user
+      SET ${assignments.join(", ")}, updated_at = NOW()
+      WHERE id = $1
+      RETURNING id, username, display_name, role, native_language, country, is_active, created_at
+    `,
+    values,
+  );
+  return result.rows[0] ? mapUser(result.rows[0]) : null;
+}
+
+export async function deleteUser(id) {
+  if (!hasDatabase()) {
+    return false;
+  }
+  const result = await pool.query("DELETE FROM app_user WHERE id = $1 RETURNING id", [id]);
+  return result.rowCount > 0;
+}
+
+// ------------------------------------------------------------ 标准发音音频
+
+// 幂等写入：范读文件按内容哈希命名，重复生成同一段文本时命中
+// uniq_audio_asset_standard_file（见 008 迁移），刷新元信息后返回同一行，
+// 避免管理台重复点"生成范读"在库里堆出多行指向同一个 wav。
+export async function createStandardAudioAsset(payload) {
+  const result = await pool.query(
+    `
+      INSERT INTO audio_asset (
+        corpus_item_id,
+        owner_user_id,
+        audio_type,
+        storage_path,
+        mime_type,
+        duration_ms,
+        sample_rate
+      )
+      VALUES ($1, NULL, 'standard', $2, $3, $4, $5)
+      ON CONFLICT (corpus_item_id, storage_path) WHERE audio_type = 'standard'
+      DO UPDATE SET
+        mime_type = EXCLUDED.mime_type,
+        duration_ms = COALESCE(EXCLUDED.duration_ms, audio_asset.duration_ms),
+        sample_rate = COALESCE(EXCLUDED.sample_rate, audio_asset.sample_rate)
+      RETURNING id, corpus_item_id, audio_type, storage_path, mime_type, duration_ms, sample_rate, created_at
+    `,
+    [
+      payload.corpusItemId,
+      payload.storagePath,
+      payload.mimeType || "audio/wav",
+      payload.durationMs || null,
+      payload.sampleRate || null,
+    ],
+  );
+  return mapAudioAsset(result.rows[0]);
+}
+
+export async function listStandardAudio(corpusItemId) {
+  if (!hasDatabase()) {
+    return [];
+  }
+  const result = await pool.query(
+    `
+      SELECT id, corpus_item_id, audio_type, storage_path, mime_type, duration_ms, sample_rate, created_at
+      FROM audio_asset
+      WHERE corpus_item_id = $1 AND audio_type = 'standard'
+      ORDER BY created_at DESC
+    `,
+    [corpusItemId],
+  );
+  return result.rows.map(mapAudioAsset);
+}
+
+function mapAudioAsset(row) {
+  return {
+    id: row.id,
+    corpusItemId: row.corpus_item_id,
+    audioType: row.audio_type,
+    storagePath: row.storage_path,
+    mimeType: row.mime_type,
+    durationMs: row.duration_ms,
+    sampleRate: row.sample_rate,
+    createdAt: row.created_at,
+  };
+}
+
+// ---------------------------------------------------------------- 陪练会话
+
+export async function createAgentSession(payload) {
+  const result = await pool.query(
+    `
+      INSERT INTO agent_session (id, user_id, mode, corpus_item_id)
+      VALUES ($1, $2, $3, $4)
+      -- 连接建立时会先建一条占位会话，init 拿到跟读语料后再补 corpus_item_id，
+      -- 因此这里按 id 幂等更新而不是报冲突。
+      ON CONFLICT (id) DO UPDATE SET
+        mode = EXCLUDED.mode,
+        corpus_item_id = COALESCE(EXCLUDED.corpus_item_id, agent_session.corpus_item_id)
+      RETURNING id, user_id, mode, corpus_item_id, status, started_at, ended_at
+    `,
+    [payload.id, payload.userId, payload.mode, payload.corpusItemId || null],
+  );
+  return mapAgentSession(result.rows[0]);
+}
+
+export async function appendAgentMessage(payload) {
+  const result = await pool.query(
+    `
+      INSERT INTO agent_message (session_id, sender, kind, content, payload)
+      VALUES ($1, $2, $3, $4, $5::jsonb)
+      RETURNING id, session_id, sender, kind, content, payload, created_at
+    `,
+    [
+      payload.sessionId,
+      payload.sender,
+      payload.kind || "text",
+      payload.content || null,
+      JSON.stringify(payload.payload || {}),
+    ],
+  );
+  return result.rows[0];
+}
+
+export async function endAgentSession(id) {
+  const result = await pool.query(
+    `
+      UPDATE agent_session
+      SET status = 'ended', ended_at = NOW()
+      WHERE id = $1
+      RETURNING id, status, ended_at
+    `,
+    [id],
+  );
+  return result.rows[0] || null;
+}
+
+export async function listAgentSessions(limit = 50) {
+  if (!hasDatabase()) {
+    return [];
+  }
+  const result = await pool.query(
+    `
+      SELECT
+        s.id,
+        s.mode,
+        s.status,
+        s.started_at,
+        s.ended_at,
+        u.username,
+        u.display_name,
+        ci.hanzi,
+        COUNT(m.id) AS message_count
+      FROM agent_session s
+      JOIN app_user u ON u.id = s.user_id
+      LEFT JOIN corpus_item ci ON ci.id = s.corpus_item_id
+      LEFT JOIN agent_message m ON m.session_id = s.id
+      GROUP BY s.id, u.username, u.display_name, ci.hanzi
+      ORDER BY s.started_at DESC
+      LIMIT $1
+    `,
+    [limit],
+  );
+  return result.rows.map((row) => ({
+    id: row.id,
+    mode: row.mode,
+    status: row.status,
+    startedAt: row.started_at,
+    endedAt: row.ended_at,
+    username: row.username,
+    displayName: row.display_name,
+    hanzi: row.hanzi,
+    messageCount: Number(row.message_count || 0),
+  }));
+}
+
+export async function getAgentSessionWithMessages(id) {
+  if (!hasDatabase()) {
+    return null;
+  }
+  const sessionResult = await pool.query(
+    `
+      SELECT
+        s.id, s.mode, s.status, s.started_at, s.ended_at,
+        u.username, u.display_name, ci.hanzi
+      FROM agent_session s
+      JOIN app_user u ON u.id = s.user_id
+      LEFT JOIN corpus_item ci ON ci.id = s.corpus_item_id
+      WHERE s.id = $1
+    `,
+    [id],
+  );
+  const session = sessionResult.rows[0];
+  if (!session) return null;
+
+  const messageResult = await pool.query(
+    `
+      SELECT id, sender, kind, content, payload, created_at
+      FROM agent_message
+      WHERE session_id = $1
+      ORDER BY created_at ASC
+    `,
+    [id],
+  );
+
+  return {
+    session: mapAgentSession(session, {
+      username: session.username,
+      displayName: session.display_name,
+      hanzi: session.hanzi,
+    }),
+    messages: messageResult.rows.map((row) => ({
+      id: row.id,
+      sender: row.sender,
+      kind: row.kind,
+      content: row.content,
+      payload: row.payload,
+      createdAt: row.created_at,
+    })),
+  };
+}
+
+function mapAgentSession(row, extra = {}) {
+  return {
+    id: row.id,
+    mode: row.mode,
+    status: row.status,
+    startedAt: row.started_at,
+    endedAt: row.ended_at,
+    ...extra,
+  };
 }

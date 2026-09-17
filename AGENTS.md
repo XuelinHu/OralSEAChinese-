@@ -22,19 +22,24 @@
 
 ### Default Ports
 - Node business backend: `8021` from `backend_node/.env.example`.
-- FastAPI AI service: `8022` (`AI_SERVICE_URL=http://127.0.0.1:8022`).
+- FastAPI AI service: `8022` (`AI_SERVICE_URL=http://127.0.0.1:8022`). Must run with a single uvicorn worker: agent session state and the whisper/piper model singletons live in process memory.
 - Admin web Vite dev server: `4020`.
+- Learner web Vite dev server: `4022`.
 - PostgreSQL: `5432`.
+- ollama: `11434` (`qwen3:14b`, keep `num_ctx=4096`).
 
 ### Notes For Codex Agents
 - Do not copy local `.env` credentials into documentation; use `.env.example` and Compose defaults only.
 - Before committing, check `git status --short --branch` and avoid staging unrelated runtime artifacts.
+- `models/` holds ~1.8G of weights and is gitignored; run `scripts/setup-models.sh` instead of committing them.
+- Database migrations in `ai_fastapi_postgresql/database/` are replayed in full on every `npm run db:init`, so each one must stay idempotent.
 
 ### Source Files Checked
 - `docker-compose.yml`
 - `backend_node/.env.example`
 - `docs/deployment.md`
 - `docs/api-design.md`
+- `docs/agent-design.md`
 
 <!-- codex-agent-runtime:end -->
 

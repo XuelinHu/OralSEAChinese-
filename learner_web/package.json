@@ -1,0 +1,22 @@
+{
+  "name": "oralsea-chinese-learner-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "OralSEAChinese 学习者端（HTML5，手机优先）：登录注册、课程跟读、发音评分、语音陪练",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 4022",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4022"
+  },
+  "dependencies": {
+    "lucide-react": "^0.562.0",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3",
+    "react-router-dom": "^7.9.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^5.1.1",
+    "vite": "^7.2.7"
+  }
+}
