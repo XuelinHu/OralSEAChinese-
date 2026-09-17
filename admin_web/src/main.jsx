@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BookOpen, Database, Headphones, Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
 import './styles.css';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:3100';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8021';
 const emptyForm = {
   type: 'word',
   hanzi: '',

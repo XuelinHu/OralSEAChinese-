@@ -4,10 +4,10 @@ import { setTimeout as delay } from "node:timers/promises";
 import { createApp } from "../src/app.js";
 
 async function main() {
-  process.env.AI_SERVICE_URL = process.env.AI_SERVICE_URL || "http://127.0.0.1:8001";
+  process.env.AI_SERVICE_URL = process.env.AI_SERVICE_URL || "http://127.0.0.1:8022";
   const pythonBin = process.env.PYTHON_BIN || "/home/xuelin/miniconda3/envs/rc-llm-eval/bin/python";
 
-  const ai = spawn(pythonBin, ["-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8001"], {
+  const ai = spawn(pythonBin, ["-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8022"], {
     cwd: "../ai_fastapi_postgresql/fastapi_service",
     stdio: "pipe",
   });

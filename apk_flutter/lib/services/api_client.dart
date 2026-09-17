@@ -7,7 +7,7 @@ import '../models/practice_history.dart';
 import '../models/pronunciation_score.dart';
 
 class ApiClient {
-  ApiClient({this.baseUrl = 'http://10.0.2.2:3100'});
+  ApiClient({this.baseUrl = 'http://10.0.2.2:8021'});
 
   final String baseUrl;
 

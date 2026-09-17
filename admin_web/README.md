@@ -22,11 +22,11 @@ npm run dev
 默认连接 Node 后端：
 
 ```text
-http://127.0.0.1:3100
+http://127.0.0.1:8021
 ```
 
 如需修改：
 
 ```bash
-VITE_API_BASE_URL=http://127.0.0.1:3100 npm run dev
+VITE_API_BASE_URL=http://127.0.0.1:8021 npm run dev
 ```

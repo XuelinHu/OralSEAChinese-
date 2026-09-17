@@ -5,7 +5,7 @@
 ```bash
 cd ai_fastapi_postgresql/fastapi_service
 python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8001
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8022
 ```
 
 如需用 PostgreSQL 中的人工声调标注校准本地声调评分：
@@ -34,7 +34,7 @@ PYTHON_BIN=/home/xuelin/miniconda3/envs/rc-llm-eval/bin/python npm run smoke
 ```bash
 cd backend_node
 npm install
-PORT=3100 npm run start
+PORT=8021 npm run start
 ```
 
 ## 管理后台
@@ -48,13 +48,13 @@ npm run dev
 默认访问地址：
 
 ```text
-http://127.0.0.1:5173
+http://127.0.0.1:4020
 ```
 
 默认连接 Node 后端：
 
 ```text
-http://127.0.0.1:3100
+http://127.0.0.1:8021
 ```
 
 ## PostgreSQL 初始化
@@ -102,7 +102,7 @@ flutter test
 JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 flutter build apk --debug
 ```
 
-Android 模拟器访问本机 Node 后端时，APK 默认使用 `http://10.0.2.2:3100`。
+Android 模拟器访问本机 Node 后端时，APK 默认使用 `http://10.0.2.2:8021`。
 
 APK 已接入真实录音，Android 侧需要麦克风权限。Debug APK 构建命令：
 

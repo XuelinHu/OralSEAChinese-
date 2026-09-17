@@ -21,9 +21,9 @@
 - If `DATABASE_URL` is not configured, the Node backend can fall back to JSON seed data for smoke testing.
 
 ### Default Ports
-- Node business backend: `3100` from `backend_node/.env.example`.
-- FastAPI AI service: `8001` (`AI_SERVICE_URL=http://127.0.0.1:8001`).
-- Admin web Vite dev server: `5173`.
+- Node business backend: `8021` from `backend_node/.env.example`.
+- FastAPI AI service: `8022` (`AI_SERVICE_URL=http://127.0.0.1:8022`).
+- Admin web Vite dev server: `4020`.
 - PostgreSQL: `5432`.
 
 ### Notes For Codex Agents

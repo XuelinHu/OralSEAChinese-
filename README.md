@@ -47,3 +47,32 @@ cd backend_node
 cp .env.example .env
 npm run db:init
 ```
+
+<!-- codex-runtime-notes:start -->
+
+## Runtime Ports And Database Configuration
+
+### Database
+- Primary database: PostgreSQL.
+- Default database name: `oralsea_chinese`.
+- Default Compose host and port: `127.0.0.1:5432` mapped from the `postgres` service.
+- Default Compose credentials for local development: `POSTGRES_USER=oralsea`, `POSTGRES_PASSWORD=oralsea_dev`.
+- Node backend example URL: `postgres://oralsea:oralsea_dev@127.0.0.1:5432/oralsea_chinese`.
+- If `DATABASE_URL` is not configured, the Node backend can fall back to JSON seed data for smoke testing.
+
+### Default Ports
+- Node business backend: `8021` from `backend_node/.env.example`.
+- FastAPI AI service: `8022` (`AI_SERVICE_URL=http://127.0.0.1:8022`).
+- Admin web Vite dev server: `4020`.
+- PostgreSQL: `5432`.
+
+### Notes
+- Do not copy local `.env` credentials into documentation; use `.env.example` and Compose defaults only.
+
+### Source Files Checked
+- `docker-compose.yml`
+- `backend_node/.env.example`
+- `docs/deployment.md`
+- `docs/api-design.md`
+
+<!-- codex-runtime-notes:end -->
